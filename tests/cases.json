@@ -1,0 +1,152 @@
+[
+  {
+    "id": "timeout_01",
+    "kind": "retrieval",
+    "question": "请求一直报 timeout，等了30秒就失败，该怎么排查？",
+    "logs": "ERROR request timeout after 30s",
+    "expected_source": "01_timeout.md"
+  },
+  {
+    "id": "timeout_02",
+    "kind": "retrieval",
+    "question": "deadline exceeded 请求超时怎么排查？",
+    "logs": "ERROR deadline exceeded",
+    "expected_source": "01_timeout.md"
+  },
+  {
+    "id": "timeout_03",
+    "kind": "retrieval",
+    "question": "请求或操作超时，判断依据是什么？",
+    "logs": "ERROR operation timed out",
+    "expected_source": "01_timeout.md"
+  },
+  {
+    "id": "dns_01",
+    "kind": "retrieval",
+    "question": "程序报 UnknownHostException，域名解析失败怎么办？",
+    "logs": "ERROR UnknownHostException api.example.invalid",
+    "expected_source": "03_dns_failure.md"
+  },
+  {
+    "id": "dns_02",
+    "kind": "retrieval",
+    "question": "Name or service not known，域名解析应该检查什么？",
+    "logs": "ERROR Name or service not known",
+    "expected_source": "03_dns_failure.md"
+  },
+  {
+    "id": "dns_03",
+    "kind": "retrieval",
+    "question": "Temporary failure in name resolution，DNS 配置异常怎么查？",
+    "logs": "ERROR Temporary failure in name resolution",
+    "expected_source": "03_dns_failure.md"
+  },
+  {
+    "id": "permission_01",
+    "kind": "retrieval",
+    "question": "写入日志文件时出现 Permission denied，应该检查什么？",
+    "logs": "ERROR Permission denied writing /app/service.log",
+    "expected_source": "05_permission_denied.md"
+  },
+  {
+    "id": "permission_02",
+    "kind": "retrieval",
+    "question": "AccessDenied 权限不足，要核对运行用户和文件权限吗？",
+    "logs": "ERROR AccessDenied reading /app/config.json",
+    "expected_source": "05_permission_denied.md"
+  },
+  {
+    "id": "permission_03",
+    "kind": "retrieval",
+    "question": "运行用户权限不足，挂载只读，应该怎么处置？",
+    "logs": "ERROR Permission denied",
+    "expected_source": "05_permission_denied.md"
+  },
+  {
+    "id": "disk_01",
+    "kind": "retrieval",
+    "question": "No space left on device，磁盘空间或 inode 耗尽应该检查什么？",
+    "logs": "ERROR No space left on device",
+    "expected_source": "06_disk_full.md"
+  },
+  {
+    "id": "memory_01",
+    "kind": "retrieval",
+    "question": "进程 OOMKilled 内存不足应该如何排查？",
+    "logs": "ERROR OOMKilled",
+    "expected_source": "04_out_of_memory.md"
+  },
+  {
+    "id": "connect_01",
+    "kind": "retrieval",
+    "question": "Connection refused，目标服务连接被拒绝是什么原因？",
+    "logs": "ERROR Connection refused 127.0.0.1:5432",
+    "expected_source": "02_connection_refused.md"
+  },
+  {
+    "id": "insufficient_01",
+    "kind": "insufficient",
+    "question": "这次500的根因是什么？",
+    "logs": "ERROR GET /orders returned 500",
+    "mock_answer": {
+      "结论": "只有一条500日志，证据不足，无法确定根因。",
+      "依据": [
+        {
+          "说明": "只记录了请求失败，没有堆栈或请求标识。",
+          "日志证据": "ERROR GET /orders returned 500",
+          "手册来源": []
+        }
+      ],
+      "建议": [
+        "补充异常堆栈和相同请求标识的上下游日志。"
+      ]
+    }
+  },
+  {
+    "id": "unknown_source_01",
+    "kind": "reject_source",
+    "question": "日志超时怎么办？",
+    "logs": "ERROR request timeout after 30s",
+    "mock_answer": {
+      "结论": "存在超时。",
+      "依据": [
+        {
+          "说明": "这是伪造出处的负面样例。",
+          "日志证据": "timeout",
+          "手册来源": [
+            "knowledge_docs/not_returned.md"
+          ]
+        }
+      ],
+      "建议": [
+        "进一步核查。"
+      ]
+    }
+  },
+  {
+    "id": "invented_log_01",
+    "kind": "reject_log",
+    "question": "日志超时怎么办？",
+    "logs": "ERROR request timeout after 30s",
+    "mock_answer": {
+      "结论": "存在超时。",
+      "依据": [
+        {
+          "说明": "这是伪造日志的负面样例。",
+          "日志证据": "ERROR database corruption",
+          "手册来源": []
+        }
+      ],
+      "建议": [
+        "进一步核查。"
+      ]
+    }
+  },
+  {
+    "id": "ambiguous_write_01",
+    "kind": "observation",
+    "question": "写入日志失败，应该检查什么？",
+    "logs": "ERROR write failed /app/service.log",
+    "note": "未说明权限、空间或其他原因，不设唯一来源断言；仅用作人工观察。"
+  }
+]

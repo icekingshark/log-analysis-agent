@@ -1,0 +1,32 @@
+# 本地凭证；只允许提交占位符配置示例。
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials.json
+secrets.json
+
+# 虚拟环境、生成数据库、模型和测试缓存。
+.venv/
+venv/
+data/
+.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 本地运行数据和编辑器文件。
+logs/
+*.log
+tmp/
+temp/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 当前工作区内另一个独立仓库，不属于这次上传内容。
+/AI-log-investigator/

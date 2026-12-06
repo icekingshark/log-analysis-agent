@@ -1,0 +1,4 @@
+-r requirements.txt
+chromadb==1.5.9
+sentence-transformers==5.7.0
+langgraph==1.2.25
