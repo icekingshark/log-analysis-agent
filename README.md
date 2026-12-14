@@ -126,6 +126,47 @@ LangGraph：模型判断是否需要工具
 
 这两个命令不调用 DeepSeek，但使用的是运行用 `data/`。下面的自动测试与它们分开，不依赖 `data/`。
 
+## 给其他应用使用的 MCP 工具
+
+新入口 `mcp_server.py` 通过官方 Python MCP SDK 的 stdio 模式运行。它直接复用
+`agent_tools.py`，不经过 `/ask`、LangGraph 或 DeepSeek，不需要 Key。
+先安装 `requirements-kb.txt`（它包含 `requirements.txt` 里的 MCP SDK），
+并用 `python -m kb.build` 构建运行用知识库。已有完整知识库时不必重建。
+每个服务进程启动时打开一次知识库并加载模型，退出时关闭连接，两个工具共用该进程。
+
+由 MCP 客户端启动服务。下面是采用 `mcpServers` 配置格式的示例，
+请把两处 `C:/path/to/project` 换成项目根目录的绝对路径。
+
+```json
+{
+  "mcpServers": {
+    "log-analysis": {
+      "command": "C:/path/to/project/.venv/Scripts/python.exe",
+      "args": ["C:/path/to/project/mcp_server.py"]
+    }
+  }
+}
+```
+
+也可在项目根目录运行 `.\.venv\Scripts\python.exe mcp_server.py` 检查进程能否启动。
+启动后它会等待客户端发送协议消息，没有网页或端口。stdout 只用于 MCP 消息，运行日志走 stderr。
+
+| 工具 | 调用方提供的参数 | 返回内容 |
+|---|---|---|
+| `search_manuals` | 必填 `query`，可选 `logs`（默认空字符串）、`top_k`（默认 3，范围 1～5） | 段落原文、来源文件、章节、段号、距离和关键词命中情况 |
+| `inspect_logs` | 必填 `logs`，可选 `keyword`、`context`（默认 1）、`max_items`（默认 10） | 匹配行、上下文、原文重复次数和截短提示 |
+
+例如，分别向两个工具传入下列参数。每次调用都要单独提供要使用的日志原文，
+不会从另一个工具或上一次请求继承日志。日志最多 50000 个字符，换行在 JSON 中写成 `\n`。
+
+```json
+{"query":"应该怎么排查？","logs":"ERROR UnknownHostException api.example.invalid","top_k":1}
+```
+
+```json
+{"logs":"INFO start\nERROR timeout\nERROR timeout","keyword":"timeout","context":1}
+```
+
 ## 测试：不调用真实 DeepSeek
 
 **即使 `.env` 已有真实 Key，测试也不读取它、不使用它。**

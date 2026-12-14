@@ -30,7 +30,7 @@ git check-ignore -v .env .venv data .cache AI-log-investigator
 仅加入明确属于本项目的文件，不使用 `git add .`：
 
 ```powershell
-git add .gitignore .env.example README.md GITHUB_UPLOAD.md requirements.txt requirements-kb.txt requirements-test.txt main.py agent.py agent_tools.py test_ask.py
+git add .gitignore .env.example README.md GITHUB_UPLOAD.md requirements.txt requirements-kb.txt requirements-test.txt main.py agent.py agent_tools.py mcp_server.py test_ask.py
 git add kb knowledge_docs tests scripts
 git diff --cached --name-only
 git diff --cached --check
