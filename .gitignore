@@ -28,5 +28,5 @@ temp/
 .DS_Store
 Thumbs.db
 
-# 当前工作区内另一个独立仓库，不属于这次上传内容。
+# 当前工作区内另一个独立仓库，不属于本仓库。
 /AI-log-investigator/

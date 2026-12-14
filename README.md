@@ -1,8 +1,9 @@
-# 日志分析智能体（学习项目）
+# 日志分析智能体
 
-这是一个逐步学习 FastAPI、手册检索和 LangGraph 工具调用的 Python 项目。
-它可以根据问题和一段日志，查看本地故障手册、整理报错，再调用 DeepSeek 输出分析。
-**它不是已上线的成熟系统，也不保证判断出的原因正确。**
+这是一个 Python 日志分析项目。通过 `POST /ask` 提交问题和日志，可获得 DeepSeek 生成的结论、依据和排查建议。
+其他应用也可以通过 MCP 直接调用 `search_manuals` 检索故障手册，或调用 `inspect_logs` 整理报错和上下文。
+
+**项目尚未上线。分析结果仅供排查参考，具体原因仍需结合实际环境验证。**
 
 ## 能做什么
 
@@ -11,6 +12,7 @@
 - 本地 BGE 中文模型把文字变成方便比较意思的数字；Chroma 保存这些数字、原文和来源。
 - 检索先让关键词命中的段落靠前，再按意思的接近程度排列。
 - LangGraph 让模型自己选择检索手册或整理日志，也允许多次调用或不调用工具。
+- `mcp_server.py` 通过 stdio 提供 MCP 工具 `search_manuals` 和 `inspect_logs`，复用 `agent_tools.py`，不经过 `/ask`、LangGraph 或 DeepSeek。
 - 检查模型输出结构、引用文件是否实际检索得到、日志摘录是否确实存在。
 
 没有前端、跨请求记忆、自动执行修复命令或生产部署配置。
@@ -79,6 +81,8 @@ notepad .env
 
 ## 流程与代码位置
 
+下图展示 `POST /ask` 的处理流程。MCP 客户端通过 `mcp_server.py` 直接调用工具，不走这条流程。
+
 ```text
 question + logs
        ↓
@@ -97,6 +101,7 @@ LangGraph：模型判断是否需要工具
 | 文件 | 作用 |
 |---|---|
 | `main.py` | FastAPI、启动资源、最终提示与回答检查 |
+| `mcp_server.py` | MCP 服务入口，通过 stdio 接收工具调用并返回结果 |
 | `agent.py` | 模型判断、工具执行、分支和次数上限 |
 | `agent_tools.py` | 手册检索、报错行与上下文整理工具 |
 | `kb/processing.py` | 保守清洗、按标题分段、来源追溯 |
@@ -124,18 +129,17 @@ LangGraph：模型判断是否需要工具
 .\.venv\Scripts\python.exe -m kb.search "接口一直超时怎么办" --top-k 3
 ```
 
-这两个命令不调用 DeepSeek，但使用的是运行用 `data/`。下面的自动测试与它们分开，不依赖 `data/`。
+这两个命令使用运行用的 `data/`，不调用 DeepSeek。自动测试不依赖 `data/`，详见后文的[测试一节](#测试不调用真实-deepseek)。
 
 ## 给其他应用使用的 MCP 工具
 
-新入口 `mcp_server.py` 通过官方 Python MCP SDK 的 stdio 模式运行。它直接复用
-`agent_tools.py`，不经过 `/ask`、LangGraph 或 DeepSeek，不需要 Key。
+`mcp_server.py` 使用官方 Python MCP SDK，以 stdio 模式运行，无需 DeepSeek Key。
 先安装 `requirements-kb.txt`（它包含 `requirements.txt` 里的 MCP SDK），
-并用 `python -m kb.build` 构建运行用知识库。已有完整知识库时不必重建。
+并用 `.\.venv\Scripts\python.exe -m kb.build` 构建运行用知识库。已有完整知识库时不必重建。
 每个服务进程启动时打开一次知识库并加载模型，退出时关闭连接，两个工具共用该进程。
 
 由 MCP 客户端启动服务。下面是采用 `mcpServers` 配置格式的示例，
-请把两处 `C:/path/to/project` 换成项目根目录的绝对路径。
+其中两处 `C:/path/to/project` 均需替换为项目根目录的绝对路径。
 
 ```json
 {
@@ -156,7 +160,7 @@ LangGraph：模型判断是否需要工具
 | `search_manuals` | 必填 `query`，可选 `logs`（默认空字符串）、`top_k`（默认 3，范围 1～5） | 段落原文、来源文件、章节、段号、距离和关键词命中情况 |
 | `inspect_logs` | 必填 `logs`，可选 `keyword`、`context`（默认 1）、`max_items`（默认 10） | 匹配行、上下文、原文重复次数和截短提示 |
 
-例如，分别向两个工具传入下列参数。每次调用都要单独提供要使用的日志原文，
+例如，分别向两个工具传入下列参数。inspect_logs 必须传入本次日志；search_manuals 的 logs 可以省略。每次调用都只使用这一次传入的日志，
 不会从另一个工具或上一次请求继承日志。日志最多 50000 个字符，换行在 JSON 中写成 `\n`。
 
 ```json
@@ -184,7 +188,7 @@ LangGraph：模型判断是否需要工具
 .\.venv\Scripts\python.exe -m tests
 ```
 
-没有测试模型缓存时测试会失败并提示准备命令，不会偷偷下载，也不会跳过检索测试。
+缺少测试模型缓存时，测试会失败并提示准备命令，不会自动下载模型，也不会跳过检索测试。
 运行结束会看到 `Ran ... tests` 和 `OK`；耗时取决于机器。
 负面用例中可能出现预期的「工具执行失败」日志；最终以测试汇总是否为 `OK` 为准。
 旧命令 `python -m unittest test_ask` 仍可运行，但只覆盖接口子集，建议使用统一入口。
@@ -192,6 +196,9 @@ LangGraph：模型判断是否需要工具
 测试具体做了什么：
 
 - `tests/__init__.py` 在导入应用前禁用 `.env`，换成无效测试凭证，拦截真实 OpenAI 兼容 SDK、HTTP 网络出口和对外套接字。
+- `tests/test_processing.py` 复用 `kb/test_processing.py` 的测试，检查手册清洗和分段，确认每段都能追溯到来源文件和章节。
+- `tests/test_mcp.py` 用官方 MCP 客户端通过 stdio 启动服务，检查工具发现和 `search_manuals`、`inspect_logs` 的调用结果。
+  测试还会确认服务拒绝非法参数，并检查临时知识库在测试结束后是否已清理。
 - `tests/test_retrieval.py` 把 `knowledge_docs/` 复制进系统临时目录，实际清洗、分段、生成向量并创建 Chroma。
   它不读取现有 `data/`；测完关闭连接，自动删除临时手册和数据库。独立测试模型缓存保留供下次使用。
 - 明确故障只断言相关手册进入前三，另检查原文、章节和出处能追溯，不固定全部名次，也不据此断言根因。
@@ -229,12 +236,3 @@ LangGraph：模型判断是否需要工具
 - 引用检查只确认文件来自实际检索、摘录确实存在，不验证解释是否合理，也不能阻止所有错误推断。
 - 没有登录鉴权、持久化审计、生产并发评估或部署保障。工具循环会增加 API 耗时和费用。
 - 自动测试没有调用真实 DeepSeek，不能代替真实接口兼容性和回答质量验证。
-
-## 准备上传 GitHub
-
-应提交源码、手册、合成测试样例、依赖清单和说明。
-不要提交真实 Key、`.env`、虚拟环境、`data/`、`.cache/`、真实业务日志或嵌套的 `AI-log-investigator/` 仓库。
-这些本地内容已加入 `.gitignore`；`.env.example` 仅含占位符，可以提交。
-
-完整的暂存检查、提交和推送命令在 [GITHUB_UPLOAD.md](GITHUB_UPLOAD.md)。
-请由你检查后执行；本次助手没有暂存、提交或执行 `git push`。
