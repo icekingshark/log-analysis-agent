@@ -1,0 +1,36 @@
+{
+  "input": {
+    "question": "订单接口返回 500，能否确认是数据库连接超时引起？请检查报错上下文、检索故障手册，简明回答，给出两条排查建议。",
+    "logs": "INFO  request_id=R12 GET /orders started\nERROR request_id=R12 database connection timeout after 30s\nERROR request_id=R12 GET /orders returned 500"
+  },
+  "output": {
+    "结论": "从日志可确认：请求 R12 在处理过程中记录了“database connection timeout after 30s”，随后同一请求返回 500，因此报错上下文与数据库连接超时一致。但这只能确认应用侧出现了连接超时现象，尚不能确认底层根因是连接池耗尽、网络异常、数据库慢查询还是超时阈值设置过短。",
+    "依据": [
+      {
+        "说明": "同一 request_id 的请求在返回 500 前出现数据库连接超时，说明该超时发生在本次请求的处理上下文中。",
+        "日志证据": "ERROR request_id=R12 database connection timeout after 30s",
+        "手册来源": [
+          "knowledge_docs/01_timeout.md"
+        ]
+      },
+      {
+        "说明": "同一 request_id 随后记录返回 500，说明本次订单请求向调用方返回了 500。",
+        "日志证据": "ERROR request_id=R12 GET /orders returned 500",
+        "手册来源": []
+      },
+      {
+        "说明": "手册指出“获取连接超时”与“执行 SQL 超时”属于不同阶段；超时也可能由下游响应慢、网络异常、连接池等待过久、数据库慢查询或超时时间设置过短等引起。当前日志不足以区分这些底层原因。",
+        "日志证据": "ERROR request_id=R12 database connection timeout after 30s",
+        "手册来源": [
+          "knowledge_docs/07_connection_pool.md",
+          "knowledge_docs/01_timeout.md"
+        ]
+      }
+    ],
+    "建议": [
+      "检查该请求相关的数据库连接池和数据库指标，包括活跃连接数、空闲连接数、等待连接数、获取连接等待时间、事务耗时和数据库连接数上限，并区分是获取连接超时还是执行 SQL 超时。",
+      "使用 request_id=R12 关联应用、数据库及网络链路日志，核对 30 秒超时配置、当时的数据库慢查询和网络时延；必要时补充连接池等待与 SQL 耗时日志，以定位根因。"
+    ]
+  },
+  "status": 200
+}
